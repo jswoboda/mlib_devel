@@ -52,6 +52,7 @@ entity udp_core_xml_mm_scalable_top is
         G_INC_PING              : boolean := true;                                              --! Generate Logic For Internal Ping Replies
         G_INC_ARP               : boolean := true;                                              --! Generate Logic For Interal ARP Requests And Replies
         G_INC_ETH               : boolean := false;                                             --! Generate Logic To Transmit Externally Provided Ethernet Payloads
+        G_INC_IGMP              : boolean := true;                                              --! Generate Logic To Transmit Externally Provided IGMP Payloads
         G_INC_IPV4              : boolean := false                                              --! Generate Logic To Transmit Externally Provided IPV4 Payloads
     );
     port(
@@ -135,7 +136,7 @@ architecture struct of udp_core_xml_mm_scalable_top is
     signal udp_src_port_addr : std_logic_vector(15 downto 0);
     signal filter_controls   : t_axi4lite_udp_core_settings_filter_control;
     signal ifg_val           : std_logic_vector(15 downto 0);
-    signal farm_mode         : std_logic;
+    signal lut_mode         : std_logic;
     signal tuser_dst_prt     : std_logic;
     signal tuser_src_prt     : std_logic;
 
@@ -180,6 +181,16 @@ architecture struct of udp_core_xml_mm_scalable_top is
     signal axi4s_tx_arp_s_miso    : t_axi4s_miso;
     signal udp_axi4s_m_mosi_reg   : t_axi4s_mosi;
     signal udp_axi4s_m_miso_reg   : t_axi4s_miso;
+    signal axi4s_igmp_m_miso    : t_axi4s_miso;
+    signal axi4s_igmp_m_mosi    : t_axi4s_mosi;
+    
+    signal    igmp_en                 :  std_logic;                            --! IGMP Enabled or not to rx_filter_stage_1
+    signal    igmp_ip_lower_limit      :  std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+    signal    igmp_ip_upper_limit      :  std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+    
+    signal    igmp_en_reg                  :  std_logic;                            --! IGMP Enabled or not to rx_filter_stage_1
+    signal    igmp_ip_lower_limit_reg      :  std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+    signal    igmp_ip_upper_limit_reg      :  std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
 
 begin
     ----------------------------------------------------------------------------
@@ -309,7 +320,10 @@ begin
             uns_pro_count          => uns_pro_count,
             dropped_mac_count      => dropped_mac_count,
             dropped_ip_count       => dropped_ip_count,
-            dropped_port_count     => dropped_port_count
+            dropped_port_count     => dropped_port_count,
+            igmp_en             => igmp_en,
+            igmp_ip_lower_limit            => igmp_ip_lower_limit,
+            igmp_ip_upper_limit            => igmp_ip_upper_limit
         );
 
     udp_out_pipe_inst : entity udp_core_lib.udp_axi4s_pipe
@@ -353,6 +367,8 @@ begin
             lut_axi4lite_miso     => axi4lite_udp_core_top_ic_miso_arr(udp_core_lib.axi4lite_udp_core_top_mmap_pkg.axi4lite_mmap_get_id(id_farm_mode_lut)),
             arp_axi4lite_mosi     => axi4lite_udp_core_top_ic_mosi_arr(udp_core_lib.axi4lite_udp_core_top_mmap_pkg.axi4lite_mmap_get_id(id_arp_mode_control)),
             arp_axi4lite_miso     => axi4lite_udp_core_top_ic_miso_arr(udp_core_lib.axi4lite_udp_core_top_mmap_pkg.axi4lite_mmap_get_id(id_arp_mode_control)),
+            igmp_axi4lite_mosi     => axi4lite_udp_core_top_ic_mosi_arr(udp_core_lib.axi4lite_udp_core_top_mmap_pkg.axi4lite_mmap_get_id(id_igmp_mode_control)),
+            igmp_axi4lite_miso     => axi4lite_udp_core_top_ic_miso_arr(udp_core_lib.axi4lite_udp_core_top_mmap_pkg.axi4lite_mmap_get_id(id_igmp_mode_control)),
             tx_path_clk           => tx_core_clk,
             tx_path_rst_s_n       => tx_core_rst_s_n,
             tx_axi4s_m_aclk       => tx_axi4s_m_aclk,
@@ -381,7 +397,7 @@ begin
             ipv4_axis_s_miso      => ipv4_axi4s_s_miso,
             tx_out_axi4s_s_mosi   => tx_out_axi4s_m_mosi,
             tx_out_axi4s_s_miso   => tx_out_axi4s_m_miso,
-            farm_mode_active      => farm_mode,
+            lut_mode_active      => lut_mode,
             tuser_dst_prt         => tuser_dst_prt,
             tuser_src_prt         => tuser_src_prt,
             ifg_val               => ifg_val(7 downto 0),
@@ -391,7 +407,10 @@ begin
             ip_ident_count        => ip_ident_count,
             ip_flag_frag          => ip_flag_frag,
             ip_time_to_live       => ip_time_to_live,
-            ip_protocol           => ip_protocol
+            ip_protocol           => ip_protocol,            
+            igmp_en             => igmp_en_reg,
+            igmp_ip_lower_limit            => igmp_ip_lower_limit_reg,
+            igmp_ip_upper_limit            => igmp_ip_upper_limit_reg
         );
 
     -- -----------------------------------------------------------------------------
@@ -426,7 +445,7 @@ begin
     ip_hdr_checksum    <= axi4lite_udp_core_control_out.ipv4_header_2.header_checksum; --This Set Value Is Currently Unused As Actual Checksum Is Calculated in Tx Path
     udp_length_base    <= axi4lite_udp_core_control_out.control.udp_length;
     filter_controls    <= axi4lite_udp_core_control_out.filter_control;
-    farm_mode          <= axi4lite_udp_core_control_out.control.farm_mode;
+    lut_mode           <= axi4lite_udp_core_control_out.control.lut_mode;
     tuser_dst_prt      <= axi4lite_udp_core_control_out.control.tuser_dst_prt;
     tuser_src_prt      <= axi4lite_udp_core_control_out.control.tuser_src_prt;
     ifg_val            <= axi4lite_udp_core_control_out.ifg;
@@ -443,6 +462,10 @@ begin
     axi4lite_udp_core_control_in.dropped_ip_count   <= dropped_ip_count;
     axi4lite_udp_core_control_in.dropped_port_count <= dropped_port_count;
 
+    igmp_en <= igmp_en_reg;
+    igmp_ip_lower_limit <= igmp_ip_lower_limit_reg;
+    igmp_ip_upper_limit <= igmp_ip_upper_limit_reg;
+    
     ----------------------------------------------------------------------------
     -- AXI4-Lite Manual Code Insertion of Auto-Generated VHDL
     --  (matches Records created by XML File):

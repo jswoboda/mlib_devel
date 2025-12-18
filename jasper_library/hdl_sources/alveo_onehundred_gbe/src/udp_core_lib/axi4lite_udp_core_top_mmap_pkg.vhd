@@ -38,9 +38,10 @@ package axi4lite_udp_core_top_mmap_pkg is
    -- without generating an error.
    --##########################################################################
    type t_axi4lite_mmap_slaves is (
-      id_udp_core_control ,
-      id_arp_mode_control ,
-      id_farm_mode_lut    
+      id_udp_core_control  ,
+      id_arp_mode_control  ,
+      id_farm_mode_lut     ,
+      id_igmp_mode_control 
    );
 
    constant c_axi4lite_mmap_nof_slave: positive := (t_axi4lite_mmap_slaves'pos(t_axi4lite_mmap_slaves'right) - 
@@ -93,7 +94,7 @@ package body axi4lite_udp_core_top_mmap_pkg is
       return slave_hit;
    end function;
    
-   constant c_axi4lite_mmap_baddr: t_axi4lite_mmap_addr_arr := (X"00000000",X"00000800",X"00001000");
-   constant c_axi4lite_mmap_mask: t_axi4lite_mmap_addr_arr := (X"00001800",X"00001800",X"00001000");
+   constant c_axi4lite_mmap_baddr: t_axi4lite_mmap_addr_arr := (X"00000000",X"00000800",X"00001000",X"00002000");
+   constant c_axi4lite_mmap_mask: t_axi4lite_mmap_addr_arr := (X"00003800",X"00003800",X"00003000",X"00002000");
 
 end package body;

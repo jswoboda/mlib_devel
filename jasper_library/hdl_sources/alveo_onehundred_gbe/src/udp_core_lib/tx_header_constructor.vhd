@@ -48,11 +48,12 @@ entity tx_header_constructor is
         src_port_addr           : in  std_logic_vector(15 downto 0);    --! Src Port Addr Of Core
         ping_dst_mac_addr       : in  std_logic_vector(47 downto 0);    --! MAC Addr To Route Ping Replies To, passed from Tx Path via Ping handler
         ping_ip_dst_addr        : in  std_logic_vector(31 downto 0);    --! IP Addr To Route Ping Replies To, passed from Tx Path via Ping handler
+        igmp_ip_dst_addr        : in  std_logic_vector(31 downto 0);    --! IP Addr To Route igmp  Request To, passed from Tx Path via igmp handler
         arp_dst_mac_addr        : in  std_logic_vector(47 downto 0);    --! MAC Addr To Route ARP Packets To, passed from ARP handler
         lut_dst_mac_addr        : in  std_logic_vector(47 downto 0);    --! LUT Dst Mac Addr
         lut_dst_ip_addr         : in  std_logic_vector(31 downto 0);    --! LUT Dst IP Addr
         lut_dst_port_addr       : in  std_logic_vector(15 downto 0);    --! LUT Dst Port Addr
-        farm_mode               : in  std_logic;                        --! Enables Farm Mode
+        lut_mode                : in  std_logic;                        --! LUT Mode Enabled
         lut_pos_from_data       : in  std_logic_vector(7 downto 0);     --! LUT Position To Retrieve Addresses From, Passed from UDP Handler
         lut_pos_reading         : in  std_logic_vector(7 downto 0);     --! Position Of LUT Currently Valid
         ip_length               : in  std_logic_vector(15 downto 0);    --! Length Of IPV4 For UDP
@@ -60,6 +61,7 @@ entity tx_header_constructor is
         udp_length              : in  std_logic_vector(15 downto 0);    --! Length of UDP Data
         ext_ipv4_protocol       : in  std_logic_vector(7 downto 0);     --! Protocol For Ext IPV4 Packets
         ext_ipv4_length         : in  std_logic_vector(15 downto 0);    --! Length For External IPV4 Packets
+        ext_igmp_length         : in  std_logic_vector(15 downto 0);    --! Length For External IGMP Packets
         ext_eth_etype           : in  std_logic_vector(15 downto 0);    --! Etype For External Ethernet Packets
         axi4s_header_out_mosi   : out t_axi4s_mosi;                     --! Axi4s Header Data Out
         axi4s_header_out_miso   : in  t_axi4s_miso;                     --! Axi4s Header Backpressure - Unused
@@ -68,12 +70,13 @@ entity tx_header_constructor is
         arp_start_data          : out std_logic;                        --! Start Signal To Arp Handler
         ping_start_data         : out std_logic;                        --! Start Signal To Ping Handler
         ipv4_start_data         : out std_logic;                        --! Start Signal To IPV4 Handler
+        igmp_start_data         : out std_logic;                        --! Start Signal To IGMP Handler
         eth_start_data          : out std_logic;                        --! Start Signal To Ethernet Handler
         packet_type             : in  std_logic_vector(15 downto 0);    --! Header Type To Construct
         ip_ver_hdr_len          : in  std_logic_vector(7 downto 0);     --! IPV4 Header Fields
         ip_service              : in  std_logic_vector(7 downto 0);     --! IPV4 Header Fields
         ip_ident_count          : in  std_logic_vector(15 downto 0);    --! IPV4 Header Fields
-        ip_flag_frag             : in  std_logic_vector(15 downto 0);    --! IPV4 Header Fields
+        ip_flag_frag            : in  std_logic_vector(15 downto 0);    --! IPV4 Header Fields
         ip_time_to_live         : in  std_logic_vector(7 downto 0);     --! IPV4 Header Fields
         ip_protocol             : in  std_logic_vector(7 downto 0)      --! IPV4 Header Fields
     );
@@ -81,15 +84,18 @@ end entity tx_header_constructor;
 
 architecture behavioral of tx_header_constructor is
 
-    constant C_HEADER_TOTAL_BYTES : integer                       := 42;
+    constant C_HEADER_TOTAL_BYTES : integer                       := 42; -- AB: added ip option field
     constant C_HEADER_EMPTY_BYTES : integer                       := 64;
     constant C_HEADER_UDP         : integer                       := 42;
+    constant C_HEADER_IGMP        : integer                       := 34;
     constant C_HEADER_ARP         : integer                       := 14;
     constant C_HEADER_PING        : integer                       := 34;
     constant C_ETPYE_ARP          : std_logic_vector(15 downto 0) := X"0608";
+    constant C_IGMP_OPT           : std_logic_vector(31 downto 0) := X"9404_0000";
     constant C_UDP_CYCLES         : integer                       := C_HEADER_UDP / G_UDP_CORE_BYTES;
     constant C_ARP_CYCLES         : integer                       := C_HEADER_ARP / G_UDP_CORE_BYTES;
     constant C_PING_CYCLES        : integer                       := C_HEADER_PING / G_UDP_CORE_BYTES;
+    constant C_IGMP_CYCLES        : integer                       := C_HEADER_IGMP / G_UDP_CORE_BYTES;
 
     type t_tx_header_const_next_state is (
         idle,
@@ -104,6 +110,7 @@ architecture behavioral of tx_header_constructor is
     signal ping_header                : std_logic;
     signal arp_header                 : std_logic;
     signal ipv4_header                : std_logic;
+    signal igmp_header                : std_logic;
     signal eth_header                 : std_logic;
     signal header_cycles              : integer range 0 to 63;
 
@@ -121,6 +128,7 @@ architecture behavioral of tx_header_constructor is
     signal hdr_ip_chskm         : std_logic_vector(15 downto 0);
     signal hdr_ip_src_addr      : std_logic_vector(31 downto 0);
     signal hdr_ip_dst_addr      : std_logic_vector(31 downto 0);
+    signal hdr_ip_options       : std_logic_vector(31 downto 0) := X"0000_0000";
     signal hdr_udp_src_addr     : std_logic_vector(15 downto 0);
     signal hdr_udp_dst_addr     : std_logic_vector(15 downto 0);
     signal hdr_udp_length       : std_logic_vector(15 downto 0);
@@ -153,6 +161,13 @@ begin
     complete_header_int(207 downto 192)   <= hdr_ip_chskm    ;
     complete_header_int(239 downto 208)   <= hdr_ip_src_addr ;
     complete_header_int(271 downto 240)   <= hdr_ip_dst_addr ;
+    --AB added options field
+--    complete_header_int(303 downto 272)   <= hdr_ip_options ;
+--    complete_header_int(319 downto 304)   <= hdr_udp_src_addr;
+--    complete_header_int(335 downto 320)   <= hdr_udp_dst_addr;
+--    complete_header_int(351 downto 336)   <= hdr_udp_length  ;
+--    complete_header_int(367 downto 352)   <= hdr_udp_chksm   ;
+    -- old 
     complete_header_int(287 downto 272)   <= hdr_udp_src_addr;
     complete_header_int(303 downto 288)   <= hdr_udp_dst_addr;
     complete_header_int(319 downto 304)   <= hdr_udp_length  ;
@@ -169,16 +184,18 @@ begin
     ping_header <= '1' when tx_type = X"2" else '0';
     ipv4_header <= '1' when tx_type = X"3" else '0';
     eth_header  <= '1' when tx_type = X"4" else '0';
+    igmp_header <= '1' when tx_type = X"5" else '0';
 
     udp_start_data  <= start_payload and udp_header;
     ping_start_data <= start_payload and ping_header;
     arp_start_data  <= start_payload and arp_header;
     ipv4_start_data <= start_payload and ipv4_header;
+    igmp_start_data <= start_payload and igmp_header;
     eth_start_data  <= start_payload and eth_header;
 
-    udp_dst_mac  <= dst_mac_addr when farm_mode = '0' else lut_dst_mac_addr;
-    udp_dst_ip   <= dst_ip_addr when farm_mode = '0' else lut_dst_ip_addr;
-    udp_dst_port <= dst_port_addr when farm_mode = '0' else lut_dst_port_addr;
+    udp_dst_mac  <= dst_mac_addr when lut_mode = '0' else lut_dst_mac_addr;
+    udp_dst_ip   <= dst_ip_addr when lut_mode = '0' else lut_dst_ip_addr;
+    udp_dst_port <= dst_port_addr when lut_mode = '0' else lut_dst_port_addr;
 
     axi4s_header_out_mosi <= header_int_mosi;
 
@@ -188,6 +205,7 @@ begin
              C_PING_CYCLES  when X"2",
              C_PING_CYCLES  when X"3",
              C_ARP_CYCLES   when X"4",
+             C_IGMP_CYCLES   when X"5",
              0 when others;
 
     rx_engine_fsm_proc : process(clk)
@@ -217,7 +235,7 @@ begin
                             header_idx_i := 0;
 
                             if (udp_header = '1') then
-                                if (farm_mode = '1' and lut_pos_from_data /= lut_pos_reading) then
+                                if (lut_mode = '1' and lut_pos_from_data /= lut_pos_reading) then
                                     tx_header_const_next_state <= idle;
                                 else
                                     tx_header_const_next_state <= insert_chksm;
@@ -234,6 +252,7 @@ begin
                                     hdr_ip_pro                 <= ip_protocol;
                                     hdr_ip_src_addr            <= src_ip_addr;
                                     hdr_ip_dst_addr            <= udp_dst_ip;
+                                    hdr_ip_options             <= X"0000_0000";
                                     hdr_udp_src_addr           <= src_port_addr;
                                     hdr_udp_dst_addr           <= udp_dst_port;
                                     hdr_udp_length             <= udp_length;
@@ -261,6 +280,7 @@ begin
                                 hdr_ip_pro                 <= X"01";
                                 hdr_ip_src_addr            <= src_ip_addr;
                                 hdr_ip_dst_addr            <= ping_ip_dst_addr;
+                                hdr_ip_options             <= X"0000_0000";
 
                             elsif ipv4_header = '1' then
                                 tx_header_const_next_state <= insert_chksm;
@@ -277,6 +297,27 @@ begin
                                 hdr_ip_pro                 <= ext_ipv4_protocol;
                                 hdr_ip_src_addr            <= src_ip_addr;
                                 hdr_ip_dst_addr            <= dst_ip_addr;
+                                hdr_ip_options             <= X"0000_0000";
+
+                            elsif igmp_header = '1' then
+                                tx_header_const_next_state <= insert_chksm;
+                                chksum_calculation_start   <= '1';
+                                hdr_dst_mac_addr           <= X"0100_5e00_0001";
+                                hdr_src_mac_addr           <= src_mac_addr;
+                                hdr_ef_type                <= packet_type;
+                                hdr_ip_ver                 <= ip_ver_hdr_len;
+                                hdr_ip_type                <= ip_service;
+                                hdr_ip_length              <= ext_igmp_length;
+                                hdr_ip_id                  <= ip_ident_count;
+                                hdr_ip_flags                <= ip_flag_frag;
+                                hdr_ip_ttl                 <= X"01";
+                                hdr_ip_pro                 <= X"02";
+                                hdr_ip_src_addr            <= src_ip_addr;
+                                hdr_ip_dst_addr            <= igmp_ip_dst_addr;
+                                --hdr_udp_src_addr           <= C_IGMP_OPT(31 downto 16); --option 4 bytes
+                                --hdr_udp_dst_addr           <= C_IGMP_OPT(15 downto 0); --option 4 bytes
+                                hdr_ip_options             <= X"9404_0000";
+                                
                             elsif eth_header = '1' then
                                 tx_header_const_next_state <= first_header;
                                 chksum_calculation_start   <= '0';
@@ -376,6 +417,7 @@ begin
             udp_length        => byte_reverse(hdr_udp_length),
             udp_data_checksum => X"0000_0000",
             udp_chk_sum_zero  => '1',
+        --    ip_option         => hdr_ip_options,
             ip_chksm          => calculated_ipv4_hdr_chksum,
             udp_chksm         => calculated_udp_hdr_chksum
         );

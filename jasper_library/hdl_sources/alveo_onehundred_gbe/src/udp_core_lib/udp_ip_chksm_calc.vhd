@@ -38,6 +38,7 @@ entity udp_ip_chksm_calc is
         ip_protocol         : in  std_logic_vector(7 downto 0);     --! IPV4 fields
         ip_dst_addr         : in  std_logic_vector(31 downto 0);    --! IPV4 fields
         ip_src_addr         : in  std_logic_vector(31 downto 0);    --! IPV4 fields
+       -- ip_option           : in  std_logic_vector(31 downto 0);    --! IPV4 fields
         -- UDP
         udp_dst_port_addr   : in  std_logic_vector(15 downto 0);    --! UDP fields
         udp_src_port_addr   : in  std_logic_vector(15 downto 0);    --! UDP fields
@@ -86,9 +87,12 @@ begin
         variable ip_chk_sum_02 : unsigned(16 downto 0);
         variable ip_chk_sum_03 : unsigned(16 downto 0);
         variable ip_chk_sum_04 : unsigned(16 downto 0);
+        variable ip_chk_sum_05 : unsigned(16 downto 0);
         variable ip_chk_sum_10 : unsigned(17 downto 0);
         variable ip_chk_sum_11 : unsigned(17 downto 0);
+        variable ip_chk_sum_19 : unsigned(19 downto 0);
         variable ip_chk_sum_20 : unsigned(18 downto 0);
+        variable ip_chk_sum_29 : unsigned(20 downto 0);
         variable ip_chk_sum_30 : unsigned(19 downto 0);
         variable ip_chk_sum_40 : unsigned(16 downto 0);
 
@@ -101,9 +105,12 @@ begin
                 ip_chk_sum_02 := (others => '0');
                 ip_chk_sum_03 := (others => '0');
                 ip_chk_sum_04 := (others => '0');
+                ip_chk_sum_05 := (others => '0');
                 ip_chk_sum_10 := (others => '0');
                 ip_chk_sum_11 := (others => '0');
+                ip_chk_sum_19 := (others => '0');
                 ip_chk_sum_20 := (others => '0');
+                ip_chk_sum_29 := (others => '0');
                 ip_chk_sum_30 := (others => '0');
                 ip_chk_sum_40 := (others => '0');
 
@@ -118,17 +125,35 @@ begin
                             ip_chk_sum_02 := unsigned('0' & ip_ident_count) + unsigned('0' & ip_flag_frag);
                             ip_chk_sum_03 := unsigned('0' & ip_dst_addr(31 downto 16)) + unsigned('0' & ip_dst_addr(15 downto 0));
                             ip_chk_sum_04 := unsigned('0' & ip_src_addr(31 downto 16)) + unsigned('0' & ip_src_addr(15 downto 0));
+                            
+                            
                             ip_chk_sum_10 := ('0' & ip_chk_sum_01) + ('0' & ip_chk_sum_02);
                             ip_chk_sum_11 := ('0' & ip_chk_sum_03) + ('0' & ip_chk_sum_04);
-                            ip_chk_sum_20 := ('0' & ip_chk_sum_11) + ('0' & ip_chk_sum_10);
+                            
+                            -- IGMP packet
+                           -- if ip_protocol = X"02" then
+                           --   ip_chk_sum_05 := unsigned('0' & udp_src_port_addr(15 downto 0)) + unsigned('0' & udp_dst_port_addr(15 downto 0));
+                           --   ip_chk_sum_19 := ("00" & ip_chk_sum_11) + ("00" & ip_chk_sum_10) + ("000" & ip_chk_sum_05);
+                           -- else
+                              ip_chk_sum_20 := ('0' & ip_chk_sum_11) + ('0' & ip_chk_sum_10) ; 
+                            --end if;
+                            
                             next_state    <= calc1;
                         else
                             next_state <= idle;
                         end if;
                     when calc1 =>
 
-                        ip_chk_sum_30 := ('0' & ip_chk_sum_20) + unsigned('0' & ip_prt_ttl);
-                        ip_chk_sum_40 := ('0' & ip_chk_sum_30(15 downto 0)) + ('0' & ip_chk_sum_30(19 downto 16)); -- Add in the carries, note this might make 1 more carry
+                        -- IGMP packet
+                        --if ip_protocol = X"02" then
+                        --    ip_chk_sum_29 := ('0' & ip_chk_sum_19) + unsigned("00" & ip_prt_ttl);
+                         --   ip_chk_sum_40 := ('0' & ip_chk_sum_29(15 downto 0)) + ('0' & ip_chk_sum_29(20 downto 16)); -- Add in the carries, note this might make 1 more carry
+                        --else
+                            ip_chk_sum_30 := ('0' & ip_chk_sum_20) + unsigned('0' & ip_prt_ttl);
+                            ip_chk_sum_40 := ('0' & ip_chk_sum_30(15 downto 0)) + ('0' & ip_chk_sum_30(19 downto 16)); -- Add in the carries, note this might make 1 more carry
+                                               
+                        --end if;
+                        
                         ip_chksm      <= not std_logic_vector(ip_chk_sum_40(15 downto 0) + (X"000" & "000" & ip_chk_sum_40(16 downto 16))); -- Add in last possible carry here
                         udp_chksm     <= (others => '0');
                         done          <= '1';

@@ -1,6 +1,6 @@
 -- <h---------------------------------------------------------------------------
---! @file   tx_farm_mode_poller.vhd
---! @page txpathfarmmodepollerpage Tx Farm Mode Poller
+--! @file   tx_lut_mode_poller.vhd
+--! @page txpathlutmodepollerpage Tx Farm Mode Poller
 --!
 --! \includedoc esdg_stfc_image.md
 --!
@@ -33,7 +33,7 @@ use common_mem_lib.common_mem_pkg.all;
 library axi4_lib;
 use axi4_lib.axi4lite_pkg.all;
 
-entity tx_path_farm_mode_poller is
+entity tx_path_lut_mode_poller is
     port(
         clk                     : in  std_logic;                        --! Tx Path Clk
         axi4lite_aclk           : in  std_logic;                        --! AXI4-Lite Clock
@@ -52,9 +52,9 @@ entity tx_path_farm_mode_poller is
         port_out                : out std_logic_vector(31 downto 0)     --! Port Address Out
 
     );
-end entity tx_path_farm_mode_poller;
+end entity tx_path_lut_mode_poller;
 
-architecture RTL of tx_path_farm_mode_poller is
+architecture RTL of tx_path_lut_mode_poller is
 
     signal lut_addr                     : std_logic_vector(7 downto 0);
     signal lut_read_enable              : std_logic;

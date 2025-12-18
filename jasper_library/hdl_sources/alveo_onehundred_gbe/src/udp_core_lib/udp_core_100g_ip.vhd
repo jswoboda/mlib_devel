@@ -46,8 +46,8 @@ entity udp_core_100g_ip is
         G_INC_PING              : boolean := true;                                          --! Generate Logic For Internal Ping Replies
         G_INC_ARP               : boolean := true;                                          --! Generate Logic For Interal ARP Requests And Replies
         G_CORE_FREQ_KHZ         : integer := 322262;                                        --! KHz Of Tx Path, Used For ARP Refresh Timers, Not Essential
-        G_INC_ETH               : boolean := TRUE;                                         --! Generate Logic To Transmit Externally Provided Ethernet Payloads
-        G_INC_IPV4              : boolean := TRUE                                          --! Generate Logic To Transmit Externally Provided IPV4 Payloads
+        G_INC_ETH               : boolean := false;                                         --! Generate Logic To Transmit Externally Provided Ethernet Payloads
+        G_INC_IPV4              : boolean := false                                          --! Generate Logic To Transmit Externally Provided IPV4 Payloads
     );
     port(
         tx_core_clk             : in  std_logic;                                            --! Tx Path Main Clock, Set To PHY Tx Clock or Set to Lower Clock and Buffer Full Packets Before PHY
@@ -113,45 +113,45 @@ entity udp_core_100g_ip is
         udp_axis_m_tuser        : out std_logic_vector(31 downto 0);                        --! UDP Received Axi4s
         udp_axis_m_tready       : in  std_logic;                                            --! UDP Received Axi4s
         -- AXI4-Stream Slave Side (Ethernet Transmit Data):
-        eth_axis_s_clk          : in  std_logic                      := '0';                --! Other Ethernet Transmit Interface
-        eth_axis_s_reset        : in  std_logic                      := '1';                --! Other Ethernet Transmit Interface
-        eth_axis_s_tdata        : in  std_logic_vector(511 downto 0) := (others => '1');    --! Other Ethernet Transmit Interface
-        eth_axis_s_tvalid       : in  std_logic                      := '0';                --! Other Ethernet Transmit Interface
-        eth_axis_s_tkeep        : in  std_logic_vector(63 downto 0)  := (others => '0');    --! Other Ethernet Transmit Interface
-        eth_axis_s_tlast        : in  std_logic                      := '0';                --! Other Ethernet Transmit Interface
-        eth_axis_s_tid          : in  std_logic_vector(7 downto 0)   := (others => '0');    --! Other Ethernet Transmit Interface
-        eth_axis_s_tuser        : in  std_logic_vector(31 downto 0)  := (others => '0');    --! Other Ethernet Transmit Interface
-        eth_axis_s_tready       : out std_logic;                                            --! Other Ethernet Transmit Interface
+--        eth_axis_s_clk          : in  std_logic                      := '0';                --! Other Ethernet Transmit Interface
+--        eth_axis_s_reset        : in  std_logic                      := '1';                --! Other Ethernet Transmit Interface
+--        eth_axis_s_tdata        : in  std_logic_vector(511 downto 0) := (others => '1');    --! Other Ethernet Transmit Interface
+--        eth_axis_s_tvalid       : in  std_logic                      := '0';                --! Other Ethernet Transmit Interface
+--        eth_axis_s_tkeep        : in  std_logic_vector(63 downto 0)  := (others => '0');    --! Other Ethernet Transmit Interface
+--        eth_axis_s_tlast        : in  std_logic                      := '0';                --! Other Ethernet Transmit Interface
+--        eth_axis_s_tid          : in  std_logic_vector(7 downto 0)   := (others => '0');    --! Other Ethernet Transmit Interface
+--        eth_axis_s_tuser        : in  std_logic_vector(31 downto 0)  := (others => '0');    --! Other Ethernet Transmit Interface
+--        eth_axis_s_tready       : out std_logic;                                            --! Other Ethernet Transmit Interface
         -- AXI4 Stream Master Out (Ethernet Received Data):
-        eth_axis_m_clk          : in  std_logic                      := '0';                --! Other Ethernet Received Interface
-        eth_axis_m_reset        : in  std_logic                      := '1';                --! Other Ethernet Received Interface
-        eth_axis_m_tdata        : out std_logic_vector(511 downto 0) := (others => '1');    --! Other Ethernet Received Interface
-        eth_axis_m_tvalid       : out std_logic                      := '0';                --! Other Ethernet Received Interface
-        eth_axis_m_tkeep        : out std_logic_vector(63 downto 0)  := (others => '0');    --! Other Ethernet Received Interface
-        eth_axis_m_tlast        : out std_logic                      := '0';                --! Other Ethernet Received Interface
-        eth_axis_m_tid          : out std_logic_vector(7 downto 0)   := (others => '0');    --! Other Ethernet Received Interface
-        eth_axis_m_tuser        : out std_logic_vector(31 downto 0)  := (others => '0');    --! Other Ethernet Received Interface
-        eth_axis_m_tready       : in  std_logic                      := '0';                --! Other Ethernet Received Interface
+--        eth_axis_m_clk          : in  std_logic                      := '0';                --! Other Ethernet Received Interface
+--        eth_axis_m_reset        : in  std_logic                      := '1';                --! Other Ethernet Received Interface
+--        eth_axis_m_tdata        : out std_logic_vector(511 downto 0) := (others => '1');    --! Other Ethernet Received Interface
+--        eth_axis_m_tvalid       : out std_logic                      := '0';                --! Other Ethernet Received Interface
+--        eth_axis_m_tkeep        : out std_logic_vector(63 downto 0)  := (others => '0');    --! Other Ethernet Received Interface
+--        eth_axis_m_tlast        : out std_logic                      := '0';                --! Other Ethernet Received Interface
+--        eth_axis_m_tid          : out std_logic_vector(7 downto 0)   := (others => '0');    --! Other Ethernet Received Interface
+--        eth_axis_m_tuser        : out std_logic_vector(31 downto 0)  := (others => '0');    --! Other Ethernet Received Interface
+--        eth_axis_m_tready       : in  std_logic                      := '0';                --! Other Ethernet Received Interface
         -- AXI4-Stream Slave Side (IPV4 Transmit Data):
-        ipv4_axis_s_clk         : in  std_logic                      := '0';                --! Other IPv4 Transmit Interface
-        ipv4_axis_s_reset       : in  std_logic                      := '1';                --! Other IPv4 Transmit Interface
-        ipv4_axis_s_tdata       : in  std_logic_vector(511 downto 0) := (others => '1');    --! Other IPv4 Transmit Interface
-        ipv4_axis_s_tvalid      : in  std_logic                      := '0';                --! Other IPv4 Transmit Interface
-        ipv4_axis_s_tkeep       : in  std_logic_vector(63 downto 0)  := (others => '0');    --! Other IPv4 Transmit Interface
-        ipv4_axis_s_tlast       : in  std_logic                      := '0';                --! Other IPv4 Transmit Interface
-        ipv4_axis_s_tid         : in  std_logic_vector(7 downto 0)   := (others => '0');    --! Other IPv4 Transmit Interface
-        ipv4_axis_s_tuser       : in  std_logic_vector(31 downto 0)  := (others => '0');    --! Other IPv4 Transmit Interface
-        ipv4_axis_s_tready      : out std_logic;                                            --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_clk         : in  std_logic                      := '0';                --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_reset       : in  std_logic                      := '1';                --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_tdata       : in  std_logic_vector(511 downto 0) := (others => '1');    --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_tvalid      : in  std_logic                      := '0';                --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_tkeep       : in  std_logic_vector(63 downto 0)  := (others => '0');    --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_tlast       : in  std_logic                      := '0';                --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_tid         : in  std_logic_vector(7 downto 0)   := (others => '0');    --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_tuser       : in  std_logic_vector(31 downto 0)  := (others => '0');    --! Other IPv4 Transmit Interface
+--        ipv4_axis_s_tready      : out std_logic;                                            --! Other IPv4 Transmit Interface
         -- AXI4 Stream Master Out (IPV4 Received Data):
-        ipv4_axis_m_clk         : in  std_logic                      := '0';                --! Other IPv4 Received Interface
-        ipv4_axis_m_reset       : in  std_logic                      := '1';                --! Other IPv4 Received Interface
-        ipv4_axis_m_tdata       : out std_logic_vector(511 downto 0) := (others => '1');    --! Other IPv4 Received Interface
-        ipv4_axis_m_tvalid      : out std_logic                      := '0';                --! Other IPv4 Received Interface
-        ipv4_axis_m_tkeep       : out std_logic_vector(63 downto 0)  := (others => '0');    --! Other IPv4 Received Interface
-        ipv4_axis_m_tlast       : out std_logic                      := '0';                --! Other IPv4 Received Interface
-        ipv4_axis_m_tid         : out std_logic_vector(7 downto 0)   := (others => '0');    --! Other IPv4 Received Interface
-        ipv4_axis_m_tuser       : out std_logic_vector(31 downto 0)  := (others => '0');    --! Other IPv4 Received Interface
-        ipv4_axis_m_tready      : in  std_logic                      := '0';                --! Other IPv4 Received Interface
+--        ipv4_axis_m_clk         : in  std_logic                      := '0';                --! Other IPv4 Received Interface
+--        ipv4_axis_m_reset       : in  std_logic                      := '1';                --! Other IPv4 Received Interface
+--        ipv4_axis_m_tdata       : out std_logic_vector(511 downto 0) := (others => '1');    --! Other IPv4 Received Interface
+--        ipv4_axis_m_tvalid      : out std_logic                      := '0';                --! Other IPv4 Received Interface
+--        ipv4_axis_m_tkeep       : out std_logic_vector(63 downto 0)  := (others => '0');    --! Other IPv4 Received Interface
+--        ipv4_axis_m_tlast       : out std_logic                      := '0';                --! Other IPv4 Received Interface
+--        ipv4_axis_m_tid         : out std_logic_vector(7 downto 0)   := (others => '0');    --! Other IPv4 Received Interface
+--        ipv4_axis_m_tuser       : out std_logic_vector(31 downto 0)  := (others => '0');    --! Other IPv4 Received Interface
+--        ipv4_axis_m_tready      : in  std_logic                      := '0';                --! Other IPv4 Received Interface
         ext_mac_addr            : in  std_logic_vector(47 downto 0)  := (others => '1');    --! An Optional Mac Address For The Core To Be Set At Board Level
         ext_ip_addr             : in  std_logic_vector(31 downto 0)  := (others => '1');    --! An Optional IP Address For The Core To Be Set At Board Level
         use_ext_addr            : in  std_logic                      := '0'                 --! Use Optional External MAC & IP Addresses
@@ -200,35 +200,35 @@ begin
     udp_axis_m_tid                      <= udp_axis_m_mosi.tid(7 downto 0);
     udp_axis_m_miso.tready              <= udp_axis_m_tready;
 
-    eth_axis_s_mosi.tdata(511 downto 0) <= eth_axis_s_tdata;
-    eth_axis_s_mosi.tkeep(63 downto 0)  <= eth_axis_s_tkeep;
-    eth_axis_s_mosi.tlast               <= eth_axis_s_tlast;
-    eth_axis_s_mosi.tvalid              <= eth_axis_s_tvalid;
-    eth_axis_s_mosi.tuser               <= eth_axis_s_tuser;
-    eth_axis_s_mosi.tid(7 downto 0)     <= eth_axis_s_tid;
-    eth_axis_s_tready                   <= eth_axis_s_miso.tready;
-    eth_axis_m_tdata                    <= eth_axis_m_mosi.tdata(511 downto 0);
-    eth_axis_m_tkeep                    <= eth_axis_m_mosi.tkeep(63 downto 0);
-    eth_axis_m_tlast                    <= eth_axis_m_mosi.tlast;
-    eth_axis_m_tvalid                   <= eth_axis_m_mosi.tvalid;
-    eth_axis_m_tuser                    <= eth_axis_m_mosi.tuser;
-    eth_axis_m_tid                      <= eth_axis_m_mosi.tid(7 downto 0);
-    eth_axis_m_miso.tready              <= eth_axis_m_tready;
+--    eth_axis_s_mosi.tdata(511 downto 0) <= eth_axis_s_tdata;
+--    eth_axis_s_mosi.tkeep(63 downto 0)  <= eth_axis_s_tkeep;
+--    eth_axis_s_mosi.tlast               <= eth_axis_s_tlast;
+--    eth_axis_s_mosi.tvalid              <= eth_axis_s_tvalid;
+--    eth_axis_s_mosi.tuser               <= eth_axis_s_tuser;
+--    eth_axis_s_mosi.tid(7 downto 0)     <= eth_axis_s_tid;
+--    eth_axis_s_tready                   <= eth_axis_s_miso.tready;
+--    eth_axis_m_tdata                    <= eth_axis_m_mosi.tdata(511 downto 0);
+--    eth_axis_m_tkeep                    <= eth_axis_m_mosi.tkeep(63 downto 0);
+--    eth_axis_m_tlast                    <= eth_axis_m_mosi.tlast;
+--    eth_axis_m_tvalid                   <= eth_axis_m_mosi.tvalid;
+--    eth_axis_m_tuser                    <= eth_axis_m_mosi.tuser;
+--    eth_axis_m_tid                      <= eth_axis_m_mosi.tid(7 downto 0);
+--    eth_axis_m_miso.tready              <= eth_axis_m_tready;
 
-    ipv4_axis_s_mosi.tdata(511 downto 0) <= ipv4_axis_s_tdata;
-    ipv4_axis_s_mosi.tkeep(63 downto 0)  <= ipv4_axis_s_tkeep;
-    ipv4_axis_s_mosi.tlast               <= ipv4_axis_s_tlast;
-    ipv4_axis_s_mosi.tvalid              <= ipv4_axis_s_tvalid;
-    ipv4_axis_s_mosi.tuser               <= ipv4_axis_s_tuser;
-    ipv4_axis_s_mosi.tid(7 downto 0)     <= ipv4_axis_s_tid;
-    ipv4_axis_s_tready                   <= ipv4_axis_s_miso.tready;
-    ipv4_axis_m_tdata                    <= ipv4_axis_m_mosi.tdata(511 downto 0);
-    ipv4_axis_m_tkeep                    <= ipv4_axis_m_mosi.tkeep(63 downto 0);
-    ipv4_axis_m_tlast                    <= ipv4_axis_m_mosi.tlast;
-    ipv4_axis_m_tvalid                   <= ipv4_axis_m_mosi.tvalid;
-    ipv4_axis_m_tuser                    <= ipv4_axis_m_mosi.tuser;
-    ipv4_axis_m_tid                      <= ipv4_axis_m_mosi.tid(7 downto 0);
-    ipv4_axis_m_miso.tready              <= ipv4_axis_m_tready;
+--    ipv4_axis_s_mosi.tdata(511 downto 0) <= ipv4_axis_s_tdata;
+--    ipv4_axis_s_mosi.tkeep(63 downto 0)  <= ipv4_axis_s_tkeep;
+--    ipv4_axis_s_mosi.tlast               <= ipv4_axis_s_tlast;
+--    ipv4_axis_s_mosi.tvalid              <= ipv4_axis_s_tvalid;
+--    ipv4_axis_s_mosi.tuser               <= ipv4_axis_s_tuser;
+--    ipv4_axis_s_mosi.tid(7 downto 0)     <= ipv4_axis_s_tid;
+--    ipv4_axis_s_tready                   <= ipv4_axis_s_miso.tready;
+--    ipv4_axis_m_tdata                    <= ipv4_axis_m_mosi.tdata(511 downto 0);
+--    ipv4_axis_m_tkeep                    <= ipv4_axis_m_mosi.tkeep(63 downto 0);
+--    ipv4_axis_m_tlast                    <= ipv4_axis_m_mosi.tlast;
+--    ipv4_axis_m_tvalid                   <= ipv4_axis_m_mosi.tvalid;
+--    ipv4_axis_m_tuser                    <= ipv4_axis_m_mosi.tuser;
+--    ipv4_axis_m_tid                      <= ipv4_axis_m_mosi.tid(7 downto 0);
+--    ipv4_axis_m_miso.tready              <= ipv4_axis_m_tready;
 
     rx_axi4s_s_mosi.tdata(511 downto 0) <= rx_axis_s_tdata;
     rx_axi4s_s_mosi.tkeep(63 downto 0)  <= rx_axis_s_tkeep;
@@ -310,23 +310,23 @@ begin
             udp_axi4s_m_mosi    => udp_axis_m_mosi,
             ext_mac_addr        => ext_mac_addr,
             ext_ip_addr         => ext_ip_addr,
-            use_ext_addr        => use_ext_addr,
-            eth_axi4s_s_aclk    => eth_axis_s_clk,
-            eth_axi4s_s_areset  => eth_axis_s_reset,
-            eth_axi4s_s_mosi    => eth_axis_s_mosi,
-            eth_axi4s_s_miso    => eth_axis_s_miso,
-            eth_axi4s_m_aclk    => eth_axis_m_clk,
-            eth_axi4s_m_areset  => eth_axis_m_reset,
-            eth_axi4s_m_miso    => eth_axis_m_miso,
-            eth_axi4s_m_mosi    => eth_axis_m_mosi,
-            ipv4_axi4s_s_aclk   => ipv4_axis_s_clk,
-            ipv4_axi4s_s_areset => ipv4_axis_s_reset,
-            ipv4_axi4s_s_mosi   => ipv4_axis_s_mosi,
-            ipv4_axi4s_s_miso   => ipv4_axis_s_miso,
-            ipv4_axi4s_m_aclk   => ipv4_axis_m_clk,
-            ipv4_axi4s_m_areset => ipv4_axis_m_reset,
-            ipv4_axi4s_m_miso   => ipv4_axis_m_miso,
-            ipv4_axi4s_m_mosi   => ipv4_axis_m_mosi
+            use_ext_addr        => use_ext_addr
+--            eth_axi4s_s_aclk    => eth_axis_s_clk,
+--            eth_axi4s_s_areset  => eth_axis_s_reset,
+--            eth_axi4s_s_mosi    => eth_axis_s_mosi,
+--            eth_axi4s_s_miso    => eth_axis_s_miso,
+--            eth_axi4s_m_aclk    => eth_axis_m_clk,
+--            eth_axi4s_m_areset  => eth_axis_m_reset,
+--            eth_axi4s_m_miso    => eth_axis_m_miso,
+--            eth_axi4s_m_mosi    => eth_axis_m_mosi,
+--            ipv4_axi4s_s_aclk   => ipv4_axis_s_clk,
+--            ipv4_axi4s_s_areset => ipv4_axis_s_reset,
+--            ipv4_axi4s_s_mosi   => ipv4_axis_s_mosi,
+--            ipv4_axi4s_s_miso   => ipv4_axis_s_miso,
+--            ipv4_axi4s_m_aclk   => ipv4_axis_m_clk,
+--            ipv4_axi4s_m_areset => ipv4_axis_m_reset,
+--            ipv4_axi4s_m_miso   => ipv4_axis_m_miso,
+--            ipv4_axi4s_m_mosi   => ipv4_axis_m_mosi
         );
 
 end architecture wrapper;

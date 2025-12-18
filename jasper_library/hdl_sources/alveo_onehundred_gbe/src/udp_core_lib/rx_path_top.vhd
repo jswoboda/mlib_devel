@@ -80,7 +80,12 @@ entity rx_path_top is
         --Routing Addresses to Allow Ping Replies To Be Formed
         ping_dst_mac_addr_out   : out std_logic_vector(47 downto 0);                --! Ping Dst MAC Address To Tx Path, To Route Replies
         ping_dst_ip_addr_out    : out std_logic_vector(31 downto 0);                --! Ping Dst IP Address To Tx Path, To Route Replies
-        ping_dst_addr_en_out    : out std_logic;                                    --! Signal Ping Addresses Are Valid
+        ping_dst_addr_en_out    : out std_logic;                                    --! Signal Ping Addresses Are Valid      
+         
+        -- igmp filtering to rx_filters        
+        igmp_en                  : in std_logic;                            --! IGMP Enabled or not to rx_filter_stage_1
+        igmp_ip_lower_limit      : in std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+        igmp_ip_upper_limit      : in std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
         --Debug Counts
         udp_count               : out std_logic_vector(31 downto 0);                --! UDP Packet Count
         arp_count               : out std_logic_vector(31 downto 0);                --! ARP Packet Count
@@ -215,7 +220,10 @@ begin
             uns_etype_count       => uns_etype_count,
             dropped_mac_count     => dropped_mac_count,
             done                  => lower_filters_ready,
-            dst_mac_addr_out      => dst_mac_side_channel
+            dst_mac_addr_out      => dst_mac_side_channel,
+            igmp_en             => igmp_en,
+            igmp_ip_lower_limit            => igmp_ip_lower_limit,
+            igmp_ip_upper_limit            => igmp_ip_upper_limit
         );
 
     filter_stage_2_inst : entity udp_core_lib.rx_filter_stage_2
@@ -247,7 +255,10 @@ begin
             ping_dst_mac_addr      => ping_dst_mac_addr_out,
             ping_dst_ip_addr       => ping_dst_ip_addr_out,
             ping_dst_addr_en       => ping_dst_addr_en_out,
-            busy                   => stage_2_busy
+            busy                   => stage_2_busy, 
+            igmp_en             => igmp_en,
+            igmp_ip_lower_limit            => igmp_ip_lower_limit,
+            igmp_ip_upper_limit            => igmp_ip_upper_limit
         );
 
     filter_stage_3_inst : entity udp_core_lib.rx_filter_stage_3

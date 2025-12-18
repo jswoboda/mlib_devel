@@ -65,9 +65,11 @@ architecture behavioural of tx_byte_slip is
     );
 
     constant C_HEADER_UDP  : integer                                             := 42;
+    constant C_HEADER_IGMP : integer                                             := 34;
     constant C_HEADER_ARP  : integer                                             := 14;
     constant C_HEADER_PING : integer                                             := 34;
     constant C_UDP_SLIP    : integer                                             := C_HEADER_UDP rem G_UDP_CORE_BYTES;
+    constant C_IGMP_SLIP   : integer                                             := C_HEADER_IGMP rem G_UDP_CORE_BYTES;
     constant C_ARP_SLIP    : integer                                             := C_HEADER_ARP rem G_UDP_CORE_BYTES;
     constant C_PING_SLIP   : integer                                             := C_HEADER_PING rem G_UDP_CORE_BYTES;
     constant C_ONES        : std_logic_vector(G_UDP_CORE_BYTES * 8 - 1 downto 0) := (others => '1');
@@ -100,12 +102,13 @@ begin
 
     --Select Slip Value To Use By Packet Type
     with type_frame_int select slip_value <=
-        C_UDP_SLIP when "0000",
-        C_ARP_SLIP when "0001",
-                    C_PING_SLIP when "0010",
-                    C_PING_SLIP when "0011",
-                    C_ARP_SLIP when  "0100",
-                    C_UDP_SLIP when others;
+        C_UDP_SLIP  when  "0000",
+        C_ARP_SLIP  when  "0001",
+        C_PING_SLIP when  "0010",
+        C_PING_SLIP when  "0011",
+        C_ARP_SLIP  when  "0100",
+        C_IGMP_SLIP when  "0101",
+        C_UDP_SLIP  when  others;
 
     --Process To Register Inputs From Header and Various Payload Sources
     reg_inputs_proc : process(clk)

@@ -31,7 +31,7 @@ package axi4lite_udp_core_settings_pkg is
    type t_axi4lite_udp_core_settings_control is record
       fixed_pkt_size: std_logic;
       udp_checksum_zero: std_logic;
-      farm_mode: std_logic;
+      lut_mode: std_logic;
       tuser_dst_prt: std_logic;
       tuser_src_prt: std_logic;
       reset_n: std_logic;
@@ -114,7 +114,7 @@ package axi4lite_udp_core_settings_pkg is
    type t_axi4lite_udp_core_settings_control_decoded is record
       fixed_pkt_size: std_logic;
       udp_checksum_zero: std_logic;
-      farm_mode: std_logic;
+      lut_mode: std_logic;
       tuser_dst_prt: std_logic;
       tuser_src_prt: std_logic;
       reset_n: std_logic;
@@ -244,7 +244,7 @@ package axi4lite_udp_core_settings_pkg is
       ifg: t_reg_descr;
       control_fixed_pkt_size: t_reg_descr;
       control_udp_checksum_zero: t_reg_descr;
-      control_farm_mode: t_reg_descr;
+      control_lut_mode: t_reg_descr;
       control_tuser_dst_prt: t_reg_descr;
       control_tuser_src_prt: t_reg_descr;
       control_reset_n: t_reg_descr;
@@ -299,7 +299,7 @@ package axi4lite_udp_core_settings_pkg is
       ifg                                => (X"00000040",15, 0,X"00000000",async_reset,X"00000078",rw),
       control_fixed_pkt_size             => (X"00000048", 3, 3,X"00000000",async_reset,X"0000007c",rw),
       control_udp_checksum_zero          => (X"00000048", 4, 4,X"00000001",async_reset,X"0000007c",rw),
-      control_farm_mode                  => (X"00000048", 5, 5,X"00000000",async_reset,X"0000007c",rw),
+      control_lut_mode                   => (X"00000048", 5, 5,X"00000000",async_reset,X"0000007c",rw),
       control_tuser_dst_prt              => (X"00000048", 6, 6,X"00000000",async_reset,X"0000007c",rw),
       control_tuser_src_prt              => (X"00000048", 7, 7,X"00000000",async_reset,X"0000007c",rw),
       control_reset_n                    => (X"00000048",15,15,X"00000001",async_reset,X"0000007c",rw),
@@ -552,9 +552,9 @@ package body axi4lite_udp_core_settings_pkg is
          udp_core_settings_decoded.control.udp_checksum_zero := '1';
       end if;
       
-      udp_core_settings_decoded.control.farm_mode := '0';
-      if axi4lite_udp_core_settings_decoder(axi4lite_udp_core_settings_descr.control_farm_mode,addr) = true and en = '1' then
-         udp_core_settings_decoded.control.farm_mode := '1';
+      udp_core_settings_decoded.control.lut_mode := '0';
+      if axi4lite_udp_core_settings_decoder(axi4lite_udp_core_settings_descr.control_lut_mode,addr) = true and en = '1' then
+         udp_core_settings_decoded.control.lut_mode := '1';
       end if;
       
       udp_core_settings_decoded.control.tuser_dst_prt := '0';
@@ -670,7 +670,7 @@ package body axi4lite_udp_core_settings_pkg is
       udp_core_settings.ifg <= axi4lite_udp_core_settings_descr.ifg.rst_val(15 downto 0);
       udp_core_settings.control.fixed_pkt_size <= axi4lite_udp_core_settings_descr.control_fixed_pkt_size.rst_val(0);
       udp_core_settings.control.udp_checksum_zero <= axi4lite_udp_core_settings_descr.control_udp_checksum_zero.rst_val(0);
-      udp_core_settings.control.farm_mode <= axi4lite_udp_core_settings_descr.control_farm_mode.rst_val(0);
+      udp_core_settings.control.lut_mode <= axi4lite_udp_core_settings_descr.control_lut_mode.rst_val(0);
       udp_core_settings.control.tuser_dst_prt <= axi4lite_udp_core_settings_descr.control_tuser_dst_prt.rst_val(0);
       udp_core_settings.control.tuser_src_prt <= axi4lite_udp_core_settings_descr.control_tuser_src_prt.rst_val(0);
       udp_core_settings.control.reset_n <= axi4lite_udp_core_settings_descr.control_reset_n.rst_val(0);
@@ -719,7 +719,7 @@ package body axi4lite_udp_core_settings_pkg is
       udp_core_settings.ifg <= '0';
       udp_core_settings.control.fixed_pkt_size <= '0';
       udp_core_settings.control.udp_checksum_zero <= '0';
-      udp_core_settings.control.farm_mode <= '0';
+      udp_core_settings.control.lut_mode <= '0';
       udp_core_settings.control.tuser_dst_prt <= '0';
       udp_core_settings.control.tuser_src_prt <= '0';
       udp_core_settings.control.reset_n <= '0';
@@ -886,8 +886,8 @@ package body axi4lite_udp_core_settings_pkg is
          udp_core_settings.control.udp_checksum_zero <= data(4);
       end if;
       
-      if udp_core_settings_decoded.control.farm_mode = '1' then
-         udp_core_settings.control.farm_mode <= data(5);
+      if udp_core_settings_decoded.control.lut_mode = '1' then
+         udp_core_settings.control.lut_mode <= data(5);
       end if;
       
       if udp_core_settings_decoded.control.tuser_dst_prt = '1' then
@@ -1059,8 +1059,8 @@ package body axi4lite_udp_core_settings_pkg is
          ret(4) := udp_core_settings.control.udp_checksum_zero;
       end if;
       
-      if udp_core_settings_decoded.control.farm_mode = '1' then
-         ret(5) := udp_core_settings.control.farm_mode;
+      if udp_core_settings_decoded.control.lut_mode = '1' then
+         ret(5) := udp_core_settings.control.lut_mode;
       end if;
       
       if udp_core_settings_decoded.control.tuser_dst_prt = '1' then

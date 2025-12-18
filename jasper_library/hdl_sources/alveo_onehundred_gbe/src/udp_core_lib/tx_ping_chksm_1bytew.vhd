@@ -36,12 +36,7 @@ architecture behavioural of tx_ping_chksm_1bytew is
 
     constant C_EMPTY_BYTE : std_logic_vector(7 downto 0) := (others => '0');
 
-    type t_tx_ping_chksm_next_state is (
-        idle,
-        tx_lower_byte,
-        tx_upper_byte,
-        tx_finished
-    );
+    type t_tx_ping_chksm_next_state is (idle,tx_lower_byte,tx_upper_byte,tx_finished);
 
     signal lower_byte               : std_logic_vector(7 downto 0);
     signal data_2byte_input         : std_logic_vector(15 downto 0);

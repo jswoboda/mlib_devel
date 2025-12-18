@@ -29,6 +29,9 @@ use axi4_lib.axi4s_pkg.all;
 library udp_core_lib;
 use udp_core_lib.udp_core_pkg.all;
 
+use udp_core_lib.axi4lite_igmp_mode_control_pkg.all;
+
+
 entity rx_filter_stage_2 is
     generic(
         G_UDP_CORE_BYTES        : integer := 8;                         --! Width of Data Bus In Bytes
@@ -52,6 +55,13 @@ entity rx_filter_stage_2 is
         src_ip_chk_en           : in  std_logic;                        --! Enables Src Ip Addr Checks
         strip_uns_pro           : in  std_logic := '1';                 --! Whether To Keep Or Strip Header Of Unsopported Protocol Packets
         check_ip_length         : in  std_logic;
+        
+       
+        -- igmp filtering to rx_filters        
+        igmp_en                  : in std_logic;                            --! IGMP Enabled or not to rx_filter_stage_1
+        igmp_ip_lower_limit      : in std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+        igmp_ip_upper_limit      : in std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+        
         --Debugging & Verification
         ping_count              : out std_logic_vector(31 downto 0);    --! Counts number of ping packets passed
         uns_pro_count           : out std_logic_vector(31 downto 0);    --! Counts number of unsupported protocol packets passed
@@ -104,6 +114,7 @@ architecture fsm of rx_filter_stage_2 is
     --Data & Control, and Header Fields
     signal ping_dst_mac_int : std_logic_vector(47 downto 0);
     signal dst_ip_addr      : std_logic_vector(31 downto 0);
+    signal dst_ip_addr_r    : std_logic_vector(31 downto 0);
     signal src_ip_addr      : std_logic_vector(31 downto 0);
     signal protocol         : std_logic_vector(7 downto 0);
     signal total_length     : std_logic_vector(15 downto 0);
@@ -142,6 +153,8 @@ architecture fsm of rx_filter_stage_2 is
     signal udp_flag, ping_flag, pass_flag             : std_logic;
     signal udp_flag_reg, ping_flag_reg, pass_flag_reg : std_logic;
     signal busy_int                                   : std_logic;
+    
+    --signal igmp_valid_dest_addr,igmp_done,igmp_start  : std_logic;
 
     signal check_length      : std_logic;
     signal length_chk_ignore : std_logic;
@@ -159,12 +172,13 @@ begin
     dropped_ip_count <= dropped_ip_count_int;
 
     --Combinational Filtering, With 1 & 10G only valid on the cycle the header data becomes available
-    dst_ip_addr  <= header_reg(20 * 8 - 1 downto 16 * 8);
-    src_ip_addr  <= header_reg(16 * 8 - 1 downto 12 * 8);
-    total_length <= header_reg(3 * 8 - 1 downto 2 * 8) & header_reg(4 * 8 - 1 downto 3 * 8);
-    protocol     <= header_reg(10 * 8 - 1 downto 9 * 8);
-    pass_src_ip  <= '1' when (dst_ip_addr = ip_dst_addr or dst_ip_chk_en = '0') else '0';
-    pass_dst_ip  <= '1' when (src_ip_addr = ip_src_addr or src_ip_chk_en = '0') else '0';
+    dst_ip_addr   <= header_reg(20 * 8 - 1 downto 16 * 8);
+    dst_ip_addr_r <= byte_reverse(dst_ip_addr);
+    src_ip_addr   <= header_reg(16 * 8 - 1 downto 12 * 8);
+    total_length  <= header_reg(3 * 8 - 1 downto 2 * 8) & header_reg(4 * 8 - 1 downto 3 * 8);
+    protocol      <= header_reg(10 * 8 - 1 downto 9 * 8);
+    pass_src_ip   <= '1' when (dst_ip_addr = ip_dst_addr or dst_ip_chk_en = '0' or (igmp_en = '1' and dst_ip_addr_r >= igmp_ip_lower_limit and dst_ip_addr_r <= igmp_ip_upper_limit) ) else '0';
+    pass_dst_ip   <= '1' when (src_ip_addr = ip_src_addr or src_ip_chk_en = '0') else '0';
 
     packet_udp        <= '1' when protocol = C_PROTOCOL_UDP else '0';
     packet_ping       <= '1' when protocol = C_PROTOCOL_PING and G_INC_PING and ping_en = '1' else '0';
@@ -172,6 +186,18 @@ begin
     packet_pass_full  <= '1' when G_INC_IPV4 and ((protocol /= C_PROTOCOL_PING and protocol /= C_PROTOCOL_UDP) or packet_ping_pass = '1') and pass_uns_protocol = '1' and strip_uns_pro = '0' else '0';
     packet_pass_strip <= '1' when G_INC_IPV4 and ((protocol /= C_PROTOCOL_PING and protocol /= C_PROTOCOL_UDP) or packet_ping_pass = '1') and pass_uns_protocol = '1' and strip_uns_pro = '1' else '0';
 
+
+--    rx_igmp_validator_inst : entity udp_core_lib.rx_igmp_validator
+--    port map(
+--        core_clk                => udp_core_clk,
+--        core_rst_s_n            => udp_core_rst_s_n,
+--        igmp_done              =>  igmp_done,
+--        igmp_start             =>  igmp_start,
+--        igmp_valid_dest_addr  =>   igmp_valid_dest_addr,        
+--        axi4lite_igmp_mode_control_reg => axi4lite_igmp_mode_control_reg,        
+--        dst_ip_addr                    => dst_ip_addr
+--    );
+           
     rx_engine_fsm_proc : process(udp_core_clk)
         variable header_idx_i   : integer range 0 to C_HEADER_TOTAL_BYTES / G_UDP_CORE_BYTES := 0;
         variable trailer_idx_i  : integer;

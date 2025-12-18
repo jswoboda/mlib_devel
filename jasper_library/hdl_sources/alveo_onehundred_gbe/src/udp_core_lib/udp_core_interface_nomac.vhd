@@ -52,8 +52,8 @@ entity udp_core_interface_nomac is
         G_INC_PING              : boolean := true;                                              --! Generate Logic For Internal Ping Replies
         G_INC_ARP               : boolean := true;                                              --! Generate Logic For Internal ARP Requests And Replies
         G_CORE_FREQ_KHZ         : integer := 156250;                                            --! KHz Of Tx Path, Only Used To Calibrate ARP Refresh Timers
-        G_INC_ETH               : boolean := TRUE;                                             --! Generate Logic To Transmit Externally Provided Ethernet Payloads
-        G_INC_IPV4              : boolean := TRUE                                              --! Generate Logic To Transmit Externally Provided IPV4 Payloads
+        G_INC_ETH               : boolean := false;                                             --! Generate Logic To Transmit Externally Provided Ethernet Payloads
+        G_INC_IPV4              : boolean := false                                              --! Generate Logic To Transmit Externally Provided IPV4 Payloads
     );
     port(
         -- AXI4-Lite Interface (defined in axi4lite_pkg):
@@ -134,8 +134,8 @@ architecture wrapper of udp_core_interface_nomac is
                                                   has_tkeep       => 1,
                                                   has_tid         => 1,
                                                   has_tuser       => 1);
-    constant C_TX_OUTPUT_PIPE_STAGES        : integer := 4;
-    constant C_AXI4S_PIPE_BACKPRESSURE      : boolean := false;
+    constant C_TX_OUTPUT_PIPE_STAGES        : integer := 2;
+    constant C_AXI4S_PIPE_BACKPRESSURE      : boolean := true;
     constant C_RESET_SR_SIZE                : integer := 4;
 
     --------------------------------------------------------------------------------
@@ -190,7 +190,7 @@ begin
     tx_axi4s_m_areset_n   <= not tx_axi4s_m_areset;
     ipv4_axi4s_s_areset_n <= not ipv4_axi4s_s_areset;
     ipv4_axi4s_m_areset_n <= not ipv4_axi4s_m_areset;
-    --eth_axi4s_s_areset_n  <= not eth_axi4s_s_areset;
+    eth_axi4s_s_areset_n  <= not eth_axi4s_s_areset;
     udp_axi4s_s_areset_n  <= not udp_axi4s_s_areset;
     udp_axi4s_m_areset_n  <= not udp_axi4s_m_areset;
     eth_axi4s_s_areset_n  <= not eth_axi4s_s_areset;

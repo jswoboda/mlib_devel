@@ -48,6 +48,7 @@ entity tx_path_top is
         G_TX_EXT_ETH_FIFO_CAP   : integer := (64 * 4 * 8);                      --! Capacity Of External Ethernet Handler FIFOs
         G_TX_EXT_IP_FIFO_CAP    : integer := (64 * 4 * 8);                      --! Capacity Of External IPV4 Handler FIFOs
         G_TX_OUT_FIFO_CAP       : integer := (64 * 4 * 8);                      --! Capacity Of FIFO at Output Of Tx PAth
+        G_INC_IGMP              : boolean := true;                             --! Generate Logic To Transmit Externally Provided Ethernet Payloads
         G_INC_ETH               : boolean := false;                             --! Generate Logic To Transmit Externally Provided Ethernet Payloads
         G_INC_IPV4              : boolean := false                              --! Generate Logic To Transmit Externally Provided IPV4 Payloads
     );
@@ -60,6 +61,8 @@ entity tx_path_top is
         lut_axi4lite_miso       : out t_axi4lite_miso;                          --! Axi4lite Slave For Address LUT
         arp_axi4lite_mosi       : in  t_axi4lite_mosi;                          --! Axi4lite Master For ARP Control
         arp_axi4lite_miso       : out t_axi4lite_miso;                          --! Axi4lite Slave For ARP Control
+        igmp_axi4lite_mosi       : in  t_axi4lite_mosi;                          --! Axi4lite Master For IGMP Control
+        igmp_axi4lite_miso       : out t_axi4lite_miso;                          --! Axi4lite Slave For IGMP Control
         tx_axi4s_m_aclk         : in  std_logic;                                --! Tx PHY Axi4s Clk
         tx_axi4s_m_areset_n     : in  std_logic;                                --! Tx PHY Axi4s Reset
         tx_out_axi4s_s_mosi     : out t_axi4s_mosi;                             --! Axi4s Packet Data Out
@@ -73,7 +76,7 @@ entity tx_path_top is
         ping_addr_s_mosi        : in  t_axi4s_mosi;                             --! Ping Addresses From Rx Path To Route Reply
         ping_addr_s_miso        : out t_axi4s_miso;                             --! Ping Address Backpressure, Feeds FIFO
         --Signals from the axi4lite memory maps
-        farm_mode_active        : in  std_logic;                                --! Enables Farm Mode - Routing Packets via LUT entries
+        lut_mode_active        : in  std_logic;                                 --! Enables LUT Mode - Routing Packets via LUT entries
         tuser_dst_prt           : in  std_logic;
         tuser_src_prt           : in  std_logic;
         dst_mac_addr            : in  std_logic_vector(47 downto 0);            --! Dst Mac Addr of Core
@@ -90,6 +93,11 @@ entity tx_path_top is
         ip_flag_frag            : in  std_logic_vector(15 downto 0);            --! Used to Construct header fields
         ip_time_to_live         : in  std_logic_vector(7 downto 0);             --! Used to Construct header fields
         ip_protocol             : in  std_logic_vector(7 downto 0);             --! Used to Construct header fields
+        -- igmp filtering to rx_filters        
+        igmp_en                  : out std_logic;                            --! IGMP Enabled or not to rx_filter_stage_1
+        igmp_ip_lower_limit      : out std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+        igmp_ip_upper_limit      : out std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+        
         --Optional Eth Packet AXI4-Stream Slave Side (UDP Core Transmit Data):
         eth_axi4s_s_aclk        : in  std_logic    := '0';                      --! Uns Ethernet Packet Tx In Clk
         eth_axi4s_s_areset_n    : in  std_logic    := '0';                      --! Uns Ethernet Packet Tx In Reset
@@ -129,6 +137,8 @@ architecture behavioral of tx_path_top is
     signal axi4s_udp_payload_mosi, axi4s_payload_mosi : t_axi4s_mosi;
     signal axi4s_arp_payload_mosi                     : t_axi4s_mosi;
     signal axi4s_arp_payload_miso                     : t_axi4s_miso;
+    signal axi4s_igmp_payload_mosi                    : t_axi4s_mosi;
+    signal axi4s_igmp_payload_miso                    : t_axi4s_miso;
     signal axi4s_ping_payload_mosi                    : t_axi4s_mosi;
     signal axi4s_ping_payload_miso                    : t_axi4s_miso;
     signal axi4s_header_mosi                          : t_axi4s_mosi;
@@ -139,9 +149,13 @@ architecture behavioral of tx_path_top is
     signal axi4s_ipv4_payload_mosi                    : t_axi4s_mosi;
     signal udp_rdy                                    : std_logic;
     signal arp_rdy                                    : std_logic;
+    signal igmp_rdy                                   : std_logic;
+    signal igmp_done                                  : std_logic;
     signal ping_rdy                                   : std_logic;
     signal ip_length                                  : std_logic_vector(15 downto 0);
+    signal igmp_ip_dst_addr                           : std_logic_vector(31 downto 0);
     signal udp_length                                 : std_logic_vector(15 downto 0);
+    signal igmp_length                                : std_logic_vector(15 downto 0);
     signal type_frame                                 : std_logic_vector(3 downto 0);
     signal arp_done                                   : std_logic;
     signal ping_done                                  : std_logic;
@@ -151,6 +165,7 @@ architecture behavioral of tx_path_top is
     signal ip_ping_length                             : std_logic_vector(15 downto 0);
     signal udp_start_data                             : std_logic;
     signal arp_start_data                             : std_logic;
+    signal igmp_start_data                            : std_logic;
     signal ping_start_data                            : std_logic;
     signal arp_dst_mac_addr                           : std_logic_vector(6 * 8 - 1 downto 0);
     signal arp_lut_addr                               : std_logic_vector(7 downto 0);
@@ -185,8 +200,14 @@ architecture behavioral of tx_path_top is
     signal udp_tuser_src_prt, udp_tuser_dst_prt       : std_logic_vector(15 downto 0);
     signal dst_port_addr_in, src_port_addr_in         : std_logic_vector(15 downto 0);
     signal port_dst_mux_pipe, port_src_mux_pipe       : std_logic_vector(1 downto 0);
-    signal farm_mode_en_pipe                          : std_logic_vector(1 downto 0);
-    signal farm_mode_en : std_logic;
+    signal lut_mode_en_pipe                          : std_logic_vector(1 downto 0);
+    signal lut_mode_en : std_logic;
+    signal udp_axi4s_s_mosi_reg : t_axi4s_mosi;
+    signal udp_axi4s_s_miso_reg : t_axi4s_miso;
+    
+    signal    igmp_en_reg                  :  std_logic;                            --! IGMP Enabled or not to rx_filter_stage_1
+    signal    igmp_ip_lower_limit_reg      :  std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+    signal    igmp_ip_upper_limit_reg      :  std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
 
 
 
@@ -195,22 +216,26 @@ begin
     -- Double Register Control Signals from Slow Clk domain
     metastab_proc : process(tx_path_clk) begin
         if rising_edge(tx_path_clk) then
-            farm_mode_en_pipe <= farm_mode_active & farm_mode_en_pipe(farm_mode_en_pipe'left downto 1);
+            lut_mode_en_pipe <= lut_mode_active & lut_mode_en_pipe(lut_mode_en_pipe'left downto 1);
             port_dst_mux_pipe <= tuser_dst_prt & port_dst_mux_pipe(port_dst_mux_pipe'left downto 1);
             port_src_mux_pipe <= tuser_src_prt & port_src_mux_pipe(port_src_mux_pipe'left downto 1);
         end if;
     end process;
 
-    farm_mode_en <= farm_mode_en_pipe(0);
+    lut_mode_en <= lut_mode_en_pipe(0);
     udp_tuser_dst_prt <= udp_tuser_out(15 downto 0);
     udp_tuser_src_prt <= udp_tuser_out(31 downto 16);
     dst_port_addr_in <= dst_port_addr when port_dst_mux_pipe(0) = '0' else byte_reverse(udp_tuser_dst_prt);
     src_port_addr_in <= src_port_addr when port_src_mux_pipe(0) = '0' else byte_reverse(udp_tuser_src_prt);
     lut_dst_port_addr <= lut_port_addr(15 downto 0);
     ifg_extra_delays  <= to_integer(unsigned(ifg_val));
+    
+    igmp_en <= igmp_en_reg;
+    igmp_ip_lower_limit <= igmp_ip_lower_limit_reg;
+    igmp_ip_upper_limit <= igmp_ip_upper_limit_reg;
 
     --Module Reads and Writes to Farm mode LUT
-    tx_lut_poller_inst : entity udp_core_lib.tx_path_farm_mode_poller
+    tx_lut_poller_inst : entity udp_core_lib.tx_path_lut_mode_poller
         port map(
             clk               => tx_path_clk,
             axi4lite_aclk     => axi4lite_aclk,
@@ -236,7 +261,9 @@ begin
         )
         port map(
             ext_ipv4_protocol     => pass_ipv4_protocol,
+            ext_igmp_length       => igmp_length,
             ext_ipv4_length       => pass_ipv4_length,
+            igmp_ip_dst_addr      => igmp_ip_dst_addr, 
             ext_eth_etype         => pass_eth_etype,
             clk                   => tx_path_clk,
             rst_s_n               => tx_path_rst_s_n,
@@ -262,7 +289,7 @@ begin
             lut_dst_mac_addr      => byte_reverse(lut_dst_mac_addr),
             lut_dst_ip_addr       => byte_reverse(lut_dst_ip_addr),
             lut_dst_port_addr     => byte_reverse(lut_dst_port_addr),
-            farm_mode             => farm_mode_en,
+            lut_mode             => lut_mode_en,
             lut_pos_from_data     => lut_pos_from_data,
             lut_pos_reading       => lut_pos_reading,
             ip_length             => ip_length,
@@ -274,8 +301,24 @@ begin
             arp_start_data        => arp_start_data,
             ping_start_data       => ping_start_data,
             ipv4_start_data       => ipv4_start_data,
+            igmp_start_data       => igmp_start_data,
             eth_start_data        => eth_start_data
         );
+
+    udp_in_pipe : entity udp_core_lib.udp_axi4s_pipe
+        generic map(
+            G_STAGES       => 1,
+            G_BACKPRESSURE => true
+        )
+        port map(
+            axi_clk      => tx_path_clk,
+            axi_rst_n    => tx_path_rst_s_n,
+            axi4s_s_mosi => udp_axi4s_s_mosi,
+            axi4s_s_miso => udp_axi4s_s_miso,
+            axi4s_m_mosi => udp_axi4s_s_mosi_reg,
+            axi4s_m_miso => udp_axi4s_s_miso_reg
+        );
+
 
     --Handles incoming UDP data and stores in a FIFO, so lengths can be calculated
     tx_path_udp_inst : entity udp_core_lib.tx_udp_handler
@@ -289,8 +332,8 @@ begin
             udp_preparing     => udp_preparing,
             clk               => tx_path_clk,
             rst_s_n           => tx_path_rst_s_n,
-            axi4s_udp_s_mosi  => udp_axi4s_s_mosi,
-            axi4s_udp_s_miso  => udp_axi4s_s_miso,
+            axi4s_udp_s_mosi  => udp_axi4s_s_mosi_reg,
+            axi4s_udp_s_miso  => udp_axi4s_s_miso_reg,
             udp_rdy           => udp_rdy,
             farm_mode_pos_out => lut_pos_from_data,
             udp_tuser_out     => udp_tuser_out,
@@ -374,6 +417,42 @@ begin
         arp_read_lut  <= '0';
         arp_write_lut <= '0';
     end generate;
+    
+    
+
+    gen_igmp : if G_INC_IGMP generate
+        --Handles IGMP requests and replies, outputs signals to update the relevant LUT position
+        tx_path_igmp_inst : entity udp_core_lib.tx_igmp_handler
+            generic map(
+                G_FPGA_VENDOR         => G_FPGA_VENDOR,
+                G_FPGA_FAMILY         => G_FPGA_FAMILY,
+                G_FIFO_IMPLEMENTATION => G_FIFO_IMPLEMENTATION,
+                G_UDP_CORE_BYTES      => G_UDP_CORE_BYTES,
+                G_CORE_FREQ_KHZ       => G_CORE_FREQ_KHZ
+            )
+            port map(
+                axi4lite_aclk       => axi4lite_aclk,
+                axi4lite_aresetn    => axi4lite_aresetn,
+                core_clk            => tx_path_clk,
+                core_rst_s_n        => tx_path_rst_s_n,
+                igmp_rdy            => igmp_rdy,
+                igmp_en             => igmp_en_reg,
+                igmp_ip_lower_limit            => igmp_ip_lower_limit_reg,
+                igmp_ip_upper_limit            => igmp_ip_upper_limit_reg,
+                igmp_done           => igmp_done,
+                igmp_start          => igmp_start_data,
+                tx_igmp_m_mosi      => axi4s_igmp_payload_mosi,
+                tx_igmp_m_miso      => axi4s_igmp_payload_miso,                
+                igmp_ip_dst_addr    => igmp_ip_dst_addr, 
+                ip_length           => igmp_length,
+                igmp_axi4lite_mosi  => igmp_axi4lite_mosi,
+                igmp_axi4lite_miso  => igmp_axi4lite_miso
+            );
+    end generate;
+    gen_no_igmp : if not G_INC_IGMP generate
+        igmp_rdy       <= '0';
+        igmp_done      <= '0';
+    end generate;
 
     --Handles other IPv4 Protocol Packets (ie. other than UDP and Pings)
     gen_tx_ipv4_packet : if G_INC_IPV4 generate
@@ -436,12 +515,13 @@ begin
 
     --Multiplex payload data to header & data slip depending on active packet type
     with type_frame select axi4s_payload_mosi <=
-        axi4s_udp_payload_mosi when "0000",
-        axi4s_arp_payload_mosi when "0001",
-                    axi4s_ping_payload_mosi when "0010",
-                    axi4s_ipv4_payload_mosi when "0011",
-                    axi4s_eth_payload_mosi  when "0100",
-                    axi4s_ping_payload_mosi when others;
+        axi4s_udp_payload_mosi  when "0000",
+        axi4s_arp_payload_mosi  when "0001",
+        axi4s_ping_payload_mosi when "0010",
+        axi4s_ipv4_payload_mosi when "0011",
+        axi4s_eth_payload_mosi  when "0100",
+        axi4s_igmp_payload_mosi when "0101",
+        axi4s_ping_payload_mosi when others;
 
     --Packet has finished sending
     finished <= axi4s_payload_mosi.tlast and axi4s_payload_mosi.tvalid when G_UDP_CORE_BYTES /= 1 else finished_1g;
@@ -554,6 +634,10 @@ begin
                                 tx_path_top_next_state <= waiting;
                             elsif eth_rdy = '1' and G_INC_ETH then
                                 type_frame             <= X"4";
+                                arbitrator_rdy         <= '1';
+                                tx_path_top_next_state <= waiting;
+                            elsif igmp_rdy = '1' and G_INC_IGMP then
+                                type_frame             <= X"5";
                                 arbitrator_rdy         <= '1';
                                 tx_path_top_next_state <= waiting;
                             else

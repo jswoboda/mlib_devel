@@ -53,6 +53,12 @@ entity rx_filter_stage_1 is
         src_mac_chk_en          : in  std_logic;                        --! Check Src Mac Addr Field of Incoming Packet Against Dst In MM
         mac_src_addr            : in  std_logic_vector(47 downto 0);    --! Source MAC Address to Filter Incoming Ethernet Packets Against
         mac_dst_addr            : in  std_logic_vector(47 downto 0);    --! Destination MAC Address to Filter Incoming Ethernet Packets Against
+       
+        -- igmp filtering to rx_filters        
+        igmp_en                  : in std_logic;                            --! IGMP Enabled or not to rx_filter_stage_1
+        igmp_ip_lower_limit      : in std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+        igmp_ip_upper_limit      : in std_logic_vector(31 downto 0);       --! IGMP Packet Destination IP Lower Limit for  rx_filter_stage_1
+        
         --Debugging & Verification
         count_rst_n             : in  std_logic;                        --! Reset Counters
         arp_count               : out std_logic_vector(31 downto 0);    --! Debug ARP packet counter
@@ -141,6 +147,11 @@ architecture fsm of rx_filter_stage_1 is
     signal packet_arp_pass, packet_pass_full, packet_pass_strip : std_logic;
     signal axi4s_in_miso_tready                                 : std_logic;
     signal axi4s_in_mosi_tvalid                                 : std_logic;
+    
+    signal dst_mac_upper                                        : std_logic_vector(15 downto 0);
+    signal igmp_dst_mac_lower                                   : std_logic_vector(23 downto 0);
+    signal igmp_dst_mac_lower_r                                 : std_logic_vector(23 downto 0);
+
 
 begin
     axi4s_s_miso.tready  <= axi4s_in_miso_tready;
@@ -184,12 +195,14 @@ begin
     packet_arp_pass   <= '1' when etype = C_EF_TYPE_ARP and C_PASS_ARP and arp_en = '1' else '0';
     packet_pass_full  <= '1' when G_INC_ETH and ((etype /= C_EF_TYPE_ARP and etype /= C_EF_TYPE_IP4) or packet_arp_pass = '1') and pass_uns_ethtype = '1' and strip_uns_etype = '0' else '0';
     packet_pass_strip <= '1' when G_INC_ETH and ((etype /= C_EF_TYPE_ARP and etype /= C_EF_TYPE_IP4) or packet_arp_pass = '1') and pass_uns_ethtype = '1' and strip_uns_etype = '1' else '0';
-    pass_dst_mac      <= '1' when dst_mac = mac_dst_addr or dst_mac_chk_en = '0' else '0';
+    pass_dst_mac      <= '1' when dst_mac = mac_dst_addr or dst_mac_chk_en = '0' or (igmp_en = '1' and igmp_dst_mac_lower_r >= igmp_ip_lower_limit(23 downto 0) and igmp_dst_mac_lower_r <= igmp_ip_upper_limit(23 downto 0) ) else '0'; -- pass IGMP traffic, based on lower address range
     pass_src_mac      <= '1' when src_mac = mac_src_addr or src_mac_chk_en = '0' else '0';
     pass_broadcast    <= '1' when dst_mac = C_BROAD_MAC and (packet_arp or broadcast_en) = '1' else '0';
     dst_mac           <= header_data(6 * 8 - 1 downto 0);
     src_mac           <= header_data(12 * 8 - 1 downto 6 * 8);
     etype             <= header_data(14 * 8 - 1 downto 12 * 8);
+    igmp_dst_mac_lower     <= dst_mac(47 downto 24);
+    igmp_dst_mac_lower_r   <= byte_reverse(igmp_dst_mac_lower);
 
     rx_engine_fsm_proc : process(udp_core_rx_clk)
         variable header_idx_i    : integer range 0 to C_HEADER_TOTAL_BYTES := 0;
